@@ -21,16 +21,16 @@
     "@prisma/composer-prisma-cloud": "0.40.0",
     "@prisma/orm-postgres": "8.0.0-rc.25",
     "arktype": "2.2.10",
-    "maplibre-gl": "^6.19.0",
+    "maplibre-gl": "^6.20.0",
     "next": "^16.4.6",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "recharts": "^3.11.0",
+    "recharts": "^3.11.2",
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@types/node": "^26.6.6",
-    "@types/react": "^19.0.0",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
     "@types/react-dom": "^19.0.0",
     "typescript": "^7.0.2"
   }
