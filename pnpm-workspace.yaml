@@ -30,12 +30,13 @@ overrides:
   "@effect/platform-bun": 4.1.4
   "@effect/platform-node": 4.1.4
   "@effect/platform-node-shared": 4.1.4
-  hono: ^4.13.20
+  hono: ^4.13.23
   "@hono/node-server": ^1.19.15
   lodash: ^4.18.1
   valibot: ^1.4.2
   deepmerge-ts: ^8.0.2
-  vitest: ^4.1.12
+  vitest: ^5.1.2
+  "cross-spawn": "^7.1.0"
   "@effect/platform-node>undici": "8.12.4"
   "alchemy>undici": "7.30.2"
   vite: ^8.3.7
