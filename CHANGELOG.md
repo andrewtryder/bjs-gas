@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.6](https://github.com/andrewtryder/bjs-gas/compare/v0.1.5...v0.1.6) (2026-12-14)
+
+
+### Miscellaneous Chores
+
+* **deps:** bump the minor-and-patch group across 1 directory with 5 updates ([#97](https://github.com/andrewtryder/bjs-gas/issues/97)) ([48cd291](https://github.com/andrewtryder/bjs-gas/commit/48cd29132aaf4b22d795f7777aee3b7c605bdcc1))
+
 ## [0.1.5](https://github.com/andrewtryder/bjs-gas/compare/v0.1.4...v0.1.5) (2026-12-01)
 
 
