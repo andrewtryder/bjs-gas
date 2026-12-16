@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.7](https://github.com/andrewtryder/bjs-gas/compare/v0.1.6...v0.1.7) (2026-12-16)
+
+
+### Documentation
+
+* rewrite the README in plain language and add a homepage screenshot ([e914924](https://github.com/andrewtryder/bjs-gas/commit/e9149244dd5a67f683ec70beebd06407bf53c080))
+
 ## [0.1.6](https://github.com/andrewtryder/bjs-gas/compare/v0.1.5...v0.1.6) (2026-12-14)
 
 
