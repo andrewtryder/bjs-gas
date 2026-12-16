@@ -2,7 +2,7 @@
 
 Current production shape of **bjs-gas**: a BJ’s fuel-price collector (approximately every two hours) and public map UI on Prisma Compute.
 
-This document describes **what exists now**. Implementation is the source of truth. Operational how-tos live in [README.md](../README.md). Release discipline lives in [AGENTS.md](../AGENTS.md). Visual language lives in [design-system.md](design-system.md). Deliberate frontend exceptions live in [frontend-architecture-exceptions.md](frontend-architecture-exceptions.md).
+This document describes **what exists now**. Implementation is the source of truth. [README.md](../README.md) is the short introduction, including how to run the site locally. Release discipline lives in [AGENTS.md](../AGENTS.md). Visual language lives in [design-system.md](design-system.md). Deliberate frontend exceptions live in [frontend-architecture-exceptions.md](frontend-architecture-exceptions.md).
 
 ---
 
