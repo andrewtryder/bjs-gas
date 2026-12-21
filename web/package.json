@@ -22,7 +22,7 @@
     "@prisma/orm-postgres": "8.0.0-rc.25",
     "arktype": "2.2.10",
     "maplibre-gl": "^6.22.0",
-    "next": "^16.5.1",
+    "next": "^16.5.3",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "recharts": "^3.11.2",
@@ -30,8 +30,8 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
-    "@types/react": "^19.3.3",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.0.0",
-    "typescript": "^7.0.2"
+    "typescript": "^7.1.2"
   }
 }
