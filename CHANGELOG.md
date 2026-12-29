@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.1.7](https://github.com/andrewtryder/bjs-gas/compare/v0.1.6...v0.1.7) (2026-12-29)
+
+
+### Miscellaneous Chores
+
+* **deps:** bump hono from 4.13.23 to 5.0.3 ([#101](https://github.com/andrewtryder/bjs-gas/issues/101)) ([d7c25f2](https://github.com/andrewtryder/bjs-gas/commit/d7c25f23abf9fd23511d6a21fe96154bf3571131))
+* **deps:** bump the minor-and-patch group across 1 directory with 9 updates ([#103](https://github.com/andrewtryder/bjs-gas/issues/103)) ([ad641ea](https://github.com/andrewtryder/bjs-gas/commit/ad641eab70b7f97ae3429cbbbc77b453a1e623ec))
+
+
+### Documentation
+
+* rewrite the README in plain language and add a homepage screenshot ([e914924](https://github.com/andrewtryder/bjs-gas/commit/e9149244dd5a67f683ec70beebd06407bf53c080))
+
 ## [0.1.6](https://github.com/andrewtryder/bjs-gas/compare/v0.1.5...v0.1.6) (2026-12-14)
 
 
