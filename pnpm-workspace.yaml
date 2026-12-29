@@ -32,6 +32,10 @@ overrides:
   "@effect/platform-node-shared": 4.1.4
   hono: ^4.13.23
   "@hono/node-server": ^1.19.15
+  # Prisma 7.10.1 pins mysql2 3.24.4 (GHSA-f763-mv98-7rv9). 3.25.0 is the first patched release.
+  mysql2: 3.25.0
+  # recharts pulls es-toolkit <1.53.1 (GHSA-mc5p-3gj7-h877).
+  es-toolkit: ^1.53.1
   lodash: ^4.18.1
   valibot: ^1.4.2
   deepmerge-ts: ^8.0.2
