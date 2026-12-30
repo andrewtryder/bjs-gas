@@ -1,0 +1,79 @@
+name: Retire the November staging deployment
+
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/retire-staging.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  retire:
+    # This migration runs only on the merge immediately after PR 104.
+    if: github.repository == 'andrewtryder/bjs-gas' && github.event.before == '90696c8cb9ce8a2a860abd88283f9c7ca28dff81'
+    runs-on: ubuntu-latest
+    environment: staging
+    timeout-minutes: 15
+    concurrency: deploy-staging
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: ".nvmrc"
+          cache: pnpm
+      - name: Assemble the app for Composer
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm run prisma:generate
+          pnpm run build
+      - name: Verify staging inventory, destroy staging and check removal
+        env:
+          PRISMA_SERVICE_TOKEN: ${{ secrets.PRISMA_SERVICE_TOKEN }}
+          PRISMA_WORKSPACE_ID: ${{ secrets.PRISMA_WORKSPACE_ID }}
+        run: |
+          set -euo pipefail
+          list_staging() {
+            pnpm dlx --allow-build=esbuild @prisma/cli@8.0.0-rc.35 deploy list \
+              --config prisma.composer.config.ts --name bjs-gas --environment staging --json
+          }
+          # Match the complete inventory from staging run 45399564513 before deleting.
+          list_staging | jq -e '
+            [.envelope.result[] | select(.platformId != null and .address != "bjs-gas")
+              | [(.address | ltrimstr("bjs-gas.")), .platformId]] | sort == [
+              ["bjsgasapi", "cps_u06barrwo0vrsryinr7uk2x7"],
+              ["bjsgasweb", "cps_l5vaufaesjjf6fy8ek725oy3"],
+              ["database", "db_ap37e1kd4bsf6vb0xzjtijyz"],
+              ["scheduler", "cps_iitsic4v8s8jbsn0pxjtsa18"]
+            ]' >/dev/null
+          node --input-type=module <<'JS'
+          import { destroy } from "@prisma/composer/control";
+          import config from "./prisma.composer.config.ts";
+          const result = await destroy({
+            name: "bjs-gas",
+            environment: "staging",
+            config: { value: config.composer, file: "./prisma.composer.config.ts" },
+          });
+          if (!result.ok) throw new Error(result.failure.code);
+          JS
+          if list_staging > "$RUNNER_TEMP/staging-check" 2>&1; then
+            echo "Staging still resolves after teardown"
+            exit 1
+          fi
+          grep -Fq 'DEPLOY.TARGET_NOT_FOUND' "$RUNNER_TEMP/staging-check"
+          echo "Verified staging is absent."
+
+  check-scheduler:
+    if: github.repository == 'andrewtryder/bjs-gas' && github.event.before == '90696c8cb9ce8a2a860abd88283f9c7ca28dff81'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the unattended workflow has a collector credential
+        env:
+          CONFIGURED: ${{ secrets.COLLECTOR_SECRET != '' }}
+        run: test "$CONFIGURED" = true
