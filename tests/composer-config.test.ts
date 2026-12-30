@@ -24,7 +24,7 @@ describe("Prisma 7 + Composer 0.40 configuration & migration invariants", () => 
     expect(moduleSource).toContain('rawPostgres({ name: "database" })');
     expect(moduleSource).toContain('id: "bjsgasapi"');
     expect(moduleSource).toContain('id: "bjsgasweb"');
-    expect(moduleSource).toContain('id: "scheduler"');
+    expect(moduleSource).not.toContain('id: "scheduler"');
     expect(moduleSource).toContain('variable.secret({ name: "COLLECTOR_SECRET" })');
     expect(moduleSource).toContain('variable.secret({ name: "HONEYBADGER_API_KEY" })');
     expect(moduleSource).toContain('variable.secret({ name: "CARTO_API_KEY" })');

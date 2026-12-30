@@ -101,7 +101,7 @@ export async function runSmokeTest({
   collectorSecret,
   fetchFn = fetch,
   sleepFn = wait,
-  collectTimeoutMs = 120_000,
+  collectTimeoutMs = 13 * 60_000,
   pollIntervalMs = 5_000,
   maxPollAttempts = 12,
 }) {
@@ -335,6 +335,7 @@ export async function runSmokeTest({
       method: "POST",
       headers: {
         authorization: `Bearer ${collectorSecret}`,
+        "x-collection-stream": "1",
       },
       signal: AbortSignal.timeout(collectTimeoutMs),
     });
@@ -387,6 +388,8 @@ export async function runSmokeTest({
         refreshStatus: "failed",
       };
     } else {
+      const summary = await collectRes.json();
+      if (summary.error) throw new Error("Collection failed after streaming began");
       refreshStatus = "refreshed";
     }
   } catch (err) {

@@ -1,3 +1,4 @@
+import { streamCollection } from "./api/collection-stream.js";
 import { Hono } from "hono";
 import type { PrismaClient } from "./generated/prisma/client.js";
 import { authorizeCollector } from "./auth.js";
@@ -122,6 +123,7 @@ export function createApp(env: AppEnv): Hono {
     return c.json({
       ok: true,
       service: SERVICE_NAME,
+      collectionScheduler: "github-actions",
       configuredGasClubs: gasClubs.length,
       time: new Date().toISOString(),
       version: SERVICE_VERSION,
@@ -168,27 +170,32 @@ export function createApp(env: AppEnv): Hono {
     if (isCollectionInProgress()) {
       return c.json({ error: "collection_in_progress" }, 409);
     }
-    try {
-      const result = await runCollection({ prisma: env.prisma });
-      return c.json(result);
-    } catch (error) {
-      const code = (error as { code?: string }).code;
-      if (code === "COLLECTION_IN_PROGRESS") {
-        return c.json({ error: "collection_in_progress" }, 409);
+    const collect = async () => {
+      try {
+        const result = await runCollection({ prisma: env.prisma });
+        return c.json(result);
+      } catch (error) {
+        const code = (error as { code?: string }).code;
+        if (code === "COLLECTION_IN_PROGRESS") {
+          return c.json({ error: "collection_in_progress" }, 409);
+        }
+        reportApiError(error, {
+          route: "/internal/collect",
+          method: "POST",
+          statusCode: 500,
+        });
+        console.error(
+          JSON.stringify({
+            event: "gas_collection_error",
+            error: error instanceof Error ? error.message : String(error),
+          }),
+        );
+        return c.json({ error: "collection_failed" }, 500);
       }
-      reportApiError(error, {
-        route: "/internal/collect",
-        method: "POST",
-        statusCode: 500,
-      });
-      console.error(
-        JSON.stringify({
-          event: "gas_collection_error",
-          error: error instanceof Error ? error.message : String(error),
-        }),
-      );
-      return c.json({ error: "collection_failed" }, 500);
-    }
+    };
+    return c.req.header("x-collection-stream") === "1"
+      ? streamCollection(collect())
+      : collect();
   });
 
   async function runReadWithClosedConnectionRetry<T>(

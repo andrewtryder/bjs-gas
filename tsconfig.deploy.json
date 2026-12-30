@@ -23,7 +23,6 @@
     "module.ts",
     "prisma.composer.config.ts",
     "src/server.ts",
-    "src/service.ts",
-    "src/schedule.ts"
+    "src/service.ts"
   ]
 }
