@@ -15,7 +15,7 @@ const memoryCache = new Map<string, CacheEntry<unknown>>();
  */
 export async function fetchWithCache<T>(
   cacheKey: string,
-  ttlSeconds: number,
+  ttlSeconds: number | ((data: T) => number),
   fetchFn: () => Promise<T>,
 ): Promise<T> {
   const now = Date.now();
@@ -31,7 +31,7 @@ export async function fetchWithCache<T>(
     memoryCache.set(cacheKey, {
       data,
       cachedAt: now,
-      ttlMs: ttlSeconds * 1000,
+      ttlMs: (typeof ttlSeconds === "function" ? ttlSeconds(data) : ttlSeconds) * 1000,
     });
     return data;
   } catch (err) {

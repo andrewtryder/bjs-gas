@@ -63,3 +63,39 @@ describe("web station fetch transient retry", () => {
     expect(request).toHaveBeenCalledTimes(2);
   });
 });
+
+describe("station cache after a fleet run", () => {
+  it("serves warm prices and expires relative to observation time, not page load", async () => {
+    vi.useFakeTimers();
+    try {
+      const observedAt = new Date(Date.now() - 20 * 60_000).toISOString();
+      const stations = [{ fuels: [{ observedAt }] }];
+      const request = vi.fn().mockImplementation(async () => Response.json({ stations }));
+      vi.stubGlobal("fetch", request);
+      await getStations();
+      vi.advanceTimersByTime(69 * 60_000);
+      await getStations();
+      expect(request).toHaveBeenCalledTimes(1);
+      vi.advanceTimersByTime(60_000);
+      await getStations();
+      expect(request).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps the short cache when only a single club has fresh observations", async () => {
+    vi.useFakeTimers();
+    try {
+      const stations = [{ fuels: [{ observedAt: new Date().toISOString() }] }, { fuels: [] }];
+      const request = vi.fn().mockImplementation(async () => Response.json({ stations }));
+      vi.stubGlobal("fetch", request);
+      await getStations();
+      vi.advanceTimersByTime(300_000);
+      await getStations();
+      expect(request).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

@@ -65,7 +65,7 @@ The job uses the repository Actions secret `COLLECTOR_SECRET` matching the API. 
 
 The job checks `/health` for the GitHub Actions scheduler marker before sending a single authenticated `POST /internal/collect`. It shares a concurrency group with production deploys. The API holds its normal lock and sends JSON whitespace every 15 seconds for callers requesting `x-collection-stream: 1`. Read the entire response and check the JSON for errors even on HTTP 200. A failed or interrupted POST may already have written data. Check status before rerunning.
 
-After collection the workflow verifies the same run in `/api/v1/status` and requests the homepage once to prime the cache. There are no periodic keep-alive requests. The homepage derives freshness from displayed station prices and streams slower analytics separately.
+After collection the workflow verifies the same run in `/api/v1/status` and requests the homepage once to prime the cache. There are no periodic keep-alive requests. The homepage derives freshness from displayed station prices and streams slower analytics separately. The web process reuses the station directory for up to 90 minutes from the observation time shared by at least 80% of stations. Older data gets a five-minute cache, so a late visit cannot start another long cache window. A new instance still needs a first fetch.
 
 For cutover, deploy the merged production revision and check that only the API and web Compute services remain. Retire the old staging environment separately in Prisma. Verify the production URLs, then run **Collect gas prices** once and confirm the status timestamp advances.
 
