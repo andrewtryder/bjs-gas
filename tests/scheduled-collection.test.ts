@@ -14,7 +14,8 @@ describe("production collection", () => {
     const yaml = readFileSync(".github/workflows/collect.yml", "utf8");
     expect(yaml).toContain('cron: "17 */2 * * *"');
     expect(yaml).toContain("github.ref == 'refs/heads/main'");
-    expect(yaml).toContain("secrets.COLLECTOR_SECRET");
+    expect(yaml).toContain("id-token: write");
+    expect(yaml).not.toContain("secrets.");
     expect(existsSync(".github/workflows/deploy-staging.yml")).toBe(false);
   });
 
@@ -36,7 +37,7 @@ describe("production collection", () => {
 
   it("fails closed without credentials or on a deployment with a built-in scheduler", async () => {
     const request = vi.fn<typeof fetch>().mockResolvedValueOnce(json({ service: health.service }));
-    await expect(collectPrices("", request)).rejects.toThrow("COLLECTOR_SECRET");
+    await expect(collectPrices("", request)).rejects.toThrow("identity token");
     await expect(collectPrices("test", request)).rejects.toThrow("Deploy");
     expect(request).toHaveBeenCalledTimes(1);
   });

@@ -1,6 +1,7 @@
 import { streamCollection } from "./api/collection-stream.js";
 import { Hono } from "hono";
 import type { PrismaClient } from "./generated/prisma/client.js";
+import { authorizeScheduledCollection } from "./github-collector.js";
 import { authorizeCollector } from "./auth.js";
 import {
   getCollectionLockState,
@@ -164,7 +165,8 @@ export function createApp(env: AppEnv): Hono {
   });
 
   app.post("/internal/collect", async (c) => {
-    if (!authorizeCollector(c.req.header("authorization"), env.collectorSecret)) {
+    const auth = c.req.header("authorization");
+    if (!authorizeCollector(auth, env.collectorSecret) && !(await authorizeScheduledCollection(auth))) {
       return c.json({ error: "unauthorized" }, 401);
     }
     if (isCollectionInProgress()) {

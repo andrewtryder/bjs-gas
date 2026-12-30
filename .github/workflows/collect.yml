@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: read
+  id-token: write
 
 # Serialize with deploys, which may refresh stale prices during smoke tests.
 concurrency:
@@ -27,6 +28,4 @@ jobs:
           node-version-file: ".nvmrc"
           package-manager-cache: false
       - name: Collect and verify production prices
-        env:
-          COLLECTOR_SECRET: ${{ secrets.COLLECTOR_SECRET }}
         run: node scripts/collect.ts
