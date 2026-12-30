@@ -1,14 +1,11 @@
+import { Suspense } from "react";
 import Link from "next/link";
-import { getStations, getSystemStatus, getWebBaseUrl } from "../lib/api";
+import { getStations, getWebBaseUrl } from "../lib/api";
 import {
   getNationalSummary,
   getNationalTrends,
   getStateSummaries,
   getPriceMovers,
-  type NationalSummaryResponse,
-  type NationalTrendsResponse,
-  type StateSummariesResponse,
-  type PriceMoversResponse,
 } from "../lib/analytics";
 import { formatPrice } from "../lib/stats";
 import { getFreshnessInfo } from "../lib/freshness";
@@ -22,67 +19,27 @@ import StatusPill from "../components/ui/StatusPill";
 import { LinkButton } from "../components/ui/Button";
 import DeltaBadge from "../components/ui/DeltaBadge";
 
-import type { StationDto, SystemStatusResponse } from "../lib/types";
+import { getLatestObservation } from "../lib/stations/observations";
+import type { StationDto } from "../lib/types";
 
 export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
   let stations: StationDto[] = [];
-  let summary: NationalSummaryResponse | null = null;
-  let trends: NationalTrendsResponse | null = null;
-  let statesData: StateSummariesResponse | null = null;
-  let moversData: PriceMoversResponse | null = null;
-  let systemStatus: SystemStatusResponse | null = null;
   let fetchError: string | null = null;
-
   try {
-    // Fetch operational endpoints first so primary station list and health render
-    // without contending with heavier analytics database queries against the pool.
-    const [stationsRes, statusRes] = await Promise.allSettled([
-      getStations(),
-      getSystemStatus(),
-    ]);
-
-    const [summaryRes, trendsRes, statesRes, moversRes] =
-      await Promise.allSettled([
-        getNationalSummary("1"),
-        getNationalTrends(90, "1"),
-        getStateSummaries("1"),
-        getPriceMovers(7, "1"),
-      ]);
-
-    if (stationsRes.status === "fulfilled") {
-      stations = stationsRes.value.stations || [];
-    } else {
-      console.error("Homepage station fetch failed:", stationsRes.reason);
-      fetchError = "Station price data is temporarily unavailable. Please refresh the page in a moment.";
-    }
-
-    if (summaryRes.status === "fulfilled") {
-      summary = summaryRes.value;
-    }
-    if (trendsRes.status === "fulfilled") {
-      trends = trendsRes.value;
-    }
-    if (statesRes.status === "fulfilled") {
-      statesData = statesRes.value;
-    }
-    if (moversRes.status === "fulfilled") {
-      moversData = moversRes.value;
-    }
-    if (statusRes.status === "fulfilled") {
-      systemStatus = statusRes.value;
-    }
+    stations = (await getStations()).stations;
   } catch (err) {
-    console.error("Homepage data fetch failed:", err);
+    console.error("Homepage station fetch failed:", err);
     fetchError = "Station price data is temporarily unavailable. Please refresh the page in a moment.";
   }
 
-  const latestObservedAt = systemStatus?.freshness?.latestObservedAt;
+  // Use the timestamps on the prices being displayed, even during an API outage.
+  const latestObservedAt = stations.reduce<string | null>((latest, station) => {
+    const observed = getLatestObservation(station);
+    return observed && (!latest || observed > latest) ? observed : latest;
+  }, null);
   const freshnessInfo = latestObservedAt ? getFreshnessInfo(latestObservedAt) : null;
-
-  // Derive 30-day delta from existing trends data if available
-  const delta30dCents = calculateTrendDeltaCents(trends?.points);
 
   const websiteJsonLd = {
     "@context": "https://schema.org",
@@ -165,6 +122,40 @@ export default async function HomePage() {
         </div>
       )}
 
+      <Suspense fallback={<p role="status">Loading price trends…</p>}>
+        <HomeAnalytics stationCount={stations.length} fetchError={fetchError} />
+      </Suspense>
+
+      {/* Find a Station Section */}
+      <section id="stations" className="section-block station-directory-section">
+        <SectionHeader
+          title="Find a station"
+          subtitle={fetchError
+            ? "Station list temporarily unavailable"
+            : `Browse all ${stations.length} BJ's gas stations with current fuel prices`}
+        />
+        {!fetchError && <StationList stations={stations} />}
+      </section>
+    </div>
+  );
+}
+
+// Analytics can wake a sleeping database and take longer than the directory.
+// Stream these sections independently so visitors can already search stations.
+async function HomeAnalytics({ stationCount, fetchError }: {
+  stationCount: number;
+  fetchError: string | null;
+}) {
+  const [summary, trends, statesData, moversData] = await Promise.all([
+    getNationalSummary("1").catch(() => null),
+    getNationalTrends(90, "1").catch(() => null),
+    getStateSummaries("1").catch(() => null),
+    getPriceMovers(7, "1").catch(() => null),
+  ]);
+  const delta30dCents = calculateTrendDeltaCents(trends?.points);
+
+  return (
+    <>
       {/* National Summary Section: Price-First Hierarchy */}
       <section className="national-summary-section" aria-label="National gas price summary">
         <div className="national-median-block">
@@ -182,7 +173,7 @@ export default async function HomePage() {
               ? `Regular across ${summary.stationCount} stations`
               : fetchError
                 ? "Regular price data unavailable"
-                : `Regular across ${stations.length} stations`}
+                : `Regular across ${stationCount} stations`}
           </span>
         </div>
 
@@ -232,7 +223,7 @@ export default async function HomePage() {
           <div className="supporting-metric-item">
             <span className="supporting-metric-label">LOCATIONS TRACKED</span>
             <span className="supporting-metric-value tabular-nums">
-              {fetchError ? "—" : stations.length}
+              {fetchError ? "—" : stationCount}
             </span>
             <div className="supporting-metric-subtext">
               {fetchError ? "Station count unavailable" : "BJ's clubs with fuel stations"}
@@ -265,17 +256,6 @@ export default async function HomePage() {
           />
         </section>
       )}
-
-      {/* Find a Station Section */}
-      <section id="stations" className="section-block station-directory-section">
-        <SectionHeader
-          title="Find a station"
-          subtitle={fetchError
-            ? "Station list temporarily unavailable"
-            : `Browse all ${stations.length} BJ's gas stations with current fuel prices`}
-        />
-        {!fetchError && <StationList stations={stations} />}
-      </section>
-    </div>
+    </>
   );
 }

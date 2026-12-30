@@ -713,13 +713,6 @@ describe("collection abort propagation", () => {
   });
 });
 
-describe("schedule definition", () => {
-  it("defines a 120-minute collect job for Prisma cronScheduler", async () => {
-    const { schedule } = await import("../src/schedule.js");
-    expect(schedule.jobs).toEqual([{ jobId: "collect", every: "120m" }]);
-  });
-});
-
 describe("API cache headers", () => {
   it("keeps status highly fresh and stations moderately cached", async () => {
     const finishedAt = new Date();

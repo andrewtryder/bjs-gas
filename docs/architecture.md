@@ -8,13 +8,12 @@ This document describes **what exists now**. Implementation is the source of tru
 
 ## What this system is
 
-Three Compute services plus Prisma Postgres:
+Two Compute services plus Prisma Postgres:
 
 | Service | Composer id | Role |
 | --- | --- | --- |
 | API | `bjsgasapi` | Hono HTTP API, collection, persistence, analytics SQL |
 | Web | `bjsgasweb` | Next.js App Router UI; HTTP client of the API only |
-| Scheduler | `scheduler` | Prisma native cron; typed RPC trigger into the API |
 | Database | `database` | Platform-managed Prisma Postgres |
 
 The web service does not import Prisma Client, `pg`, or other SQL drivers. All database work runs in the API process (or local CLI against `DATABASE_URL`).
@@ -25,7 +24,6 @@ Composer injects:
 
 - API: `rawPostgres()` URL via `service.load().db.url`; secrets `COLLECTOR_SECRET`, `HONEYBADGER_API_KEY`
 - Web: raw HTTP contract dependency on the API; secrets `CARTO_API_KEY`, `HONEYBADGER_API_KEY`
-- Scheduler: `deps: { trigger: api.trigger }`, jobs from `src/schedule.ts`
 
 Application code must not read `process.env` for those injected values in the deployed services. `DATABASE_URL` / `DATABASE_URL_POOLED` are reserved platform names and must not be bound with `envSecret`.
 
@@ -35,14 +33,14 @@ flowchart TB
   web[bjsgasweb Next.js]
   api[bjsgasapi Hono + Bun]
   db[(Prisma Postgres)]
-  sched[scheduler cronScheduler]
+  sched[GitHub Actions every two hours]
   bjs[BJ's eisapi fuel HTTP]
   loc[Local Playwright locator discovery]
 
   browser --> web
   web -->|HTTP JSON no-store from app| api
   api --> db
-  sched -->|POST /rpc/trigger jobId collect| api
+  sched -->|POST /internal/collect| api
   api --> bjs
   loc -->|candidate JSON then import:clubs| db
 ```
@@ -56,49 +54,20 @@ Declared in `module.ts`:
 1. `provision(rawPostgres({ name: "database" }))`
 2. `provision(apiService, { id: "bjsgasapi", deps: { db }, input: secrets })`
 3. `provision(webService, { id: "bjsgasweb", deps: { api }, input: secrets })`
-4. `provision(cronScheduler(), { id: "scheduler", deps: { trigger: api.trigger }, input: { jobs } })`
 
-API entry is `src/server.ts` (Bun.serve). Composer ships `dist/` (`server.mjs` + Linux Prisma query engine) via `src/service.ts`. Web entry is `web/src/service.ts` (`nextjs` build of `web/`).
+API entry is `src/server.ts` (Bun.serve). Composer ships `dist/` (`server.mjs` + station data) via `src/service.ts`. Web entry is `web/src/service.ts` (`nextjs` build of `web/`).
 
-`src/server.ts` splits traffic:
+## Scheduled collection
 
-- `POST /rpc/*` → Composer `serveSchedule(...)` (typed trigger)
-- everything else → Hono `createApp(...)`
+[Collect gas prices](../.github/workflows/collect.yml) runs on `main` at minute 17 of every even UTC hour. GitHub can delay a run. On public repositories GitHub can disable schedules after 60 days without repository activity. Check the Actions tab if prices stop updating. Use **Run workflow** on `main` for a manual run.
 
-There is no Cloudflare Worker scheduler. Collection is Prisma-native cron only.
+The job uses the repository Actions secret `COLLECTOR_SECRET` matching the API. A secret scoped only to the reviewer-protected deployment environment is unavailable to this unattended job. The runner needs no database credentials. Keep the production origins in `scripts/collect.ts` aligned with the deployment URLs.
 
----
+The job checks `/health` for the GitHub Actions scheduler marker before sending a single authenticated `POST /internal/collect`. It shares a concurrency group with production deploys. The API holds its normal lock and sends JSON whitespace every 15 seconds for callers requesting `x-collection-stream: 1`. Read the entire response and check the JSON for errors even on HTTP 200. A failed or interrupted POST may already have written data. Check status before rerunning.
 
-## Scheduler → collection
+After collection the workflow verifies the same run in `/api/v1/status` and requests the homepage once to prime the cache. There are no periodic keep-alive requests. The homepage derives freshness from displayed station prices and streams slower analytics separately.
 
-```text
-defineSchedule({ collect: "120m" })    src/schedule.ts
-        │
-        ▼
-cronScheduler()                        module.ts
-        │  typed trigger contract
-        ▼
-POST /rpc/trigger { jobId: "collect" }
-        │
-        ▼
-serveSchedule(...)                     src/server.ts
-        │
-        ▼
-runCollection({ prisma })              src/collector/coordinator.ts
-```
-
-**Timing:** the interval is **relative to scheduler process boot** (`setInterval` semantics). The first tick is after one interval (**120 minutes**), not immediately on boot. Deploy or restart **resets** the next fire. Do not assume wall-clock minutes (`:20`, `:45`). A deploy can therefore stretch the gap between fleet runs past two hours until the new scheduler process has lived 120 minutes.
-
-Cron logs (JSON):
-
-| Event | Meaning |
-| --- | --- |
-| `cron_collection_start` | Handler began `runCollection` |
-| `cron_collection_complete` | Handler finished with summary fields |
-| `cron_collection_error` | Handler threw; Honeybadger notified |
-| `cron_collection_skipped` | Process-local lock already held (`reason: in_progress`) |
-
-Manual fleet collection: authenticated `POST /internal/collect` (same `runCollection`, same lock). Local: `pnpm collect:once`.
+For cutover, deploy the merged production revision and check that only the API and web Compute services remain. Retire the old staging environment separately in Prisma. Verify the production URLs, then run **Collect gas prices** once and confirm the status timestamp advances.
 
 ---
 
@@ -147,7 +116,7 @@ Schema enum `CollectionRunScope`: `FLEET` | `DIAGNOSTIC` (default `FLEET`).
 
 | Scope | Writers | Status / fleet health |
 | --- | --- | --- |
-| **FLEET** | Native scheduler, `/internal/collect`, `collect:once`, collector success **and** abort/failure persist | **Only** these rows (`where: { scope: FLEET }`) |
+| **FLEET** | GitHub Actions or manual `/internal/collect`, `collect:once`, collector success **and** abort/failure persist | **Only** these rows (`where: { scope: FLEET }`) |
 | **DIAGNOSTIC** | `pnpm collect:club -- --persist` via `diagnosticCollectionRunInput` | Ignored by `/api/v1/status` |
 
 Diagnostic persist still upserts `FuelPriceCurrent` and may insert `FuelPriceHistory`. That is price data, not a fleet health sample.
@@ -267,7 +236,6 @@ Web `web/lib/types.ts` re-exports station/status contracts plus local view helpe
 | `GET /api/v1/status` | Fleet health. Read-only **P1017** retry once. Cache ~15s. |
 | `GET /api/v1/stations*` | `hasGas: true` stations, detail, history, nearby. |
 | `GET /api/v1/analytics/*` | summary, trends, states, movers. Admission limiter. |
-| `POST /rpc/trigger` | Composer schedule (not Hono). |
 
 Status freshness window: **180 minutes** (~3 hours). Hard-failure unhealthy ratio: **≥ 20%**. Fresh-station majority uses `stationsObservedRecently / clubsSucceeded < 0.8` on a usable attempt (`fresh_stations_below_majority`). Configured club count must match the latest FLEET attempt (`configured_clubs_mismatch`). Public UI aging is 3–6 hours; stale is **> 6 hours**.
 
@@ -279,7 +247,7 @@ Status freshness window: **180 minutes** (~3 hours). Hard-failure unhealthy rati
 | Limiter `QUEUE_FULL` / `QUEUE_TIMEOUT` | **503** `analytics_overloaded` | Analytics admission only. |
 | Closed connection **P1017** | retry once on **read-only status**; persist acquisition retry before tx body | Not a P2024 strategy. |
 
-Honeybadger: API `src/honeybadger.ts` (5xx and explicit collection/cron failures). Web has a separate browser/server init. Structured JSON logs for collection, persist, analytics overload, and P2024.
+Honeybadger: API `src/honeybadger.ts` (5xx and explicit collection failures). Web has a separate browser/server init. Structured JSON logs for collection, persist, analytics overload, and P2024.
 
 ---
 
@@ -361,7 +329,7 @@ Authoritative local snapshots: `data/clubs.json`, `data/gas-clubs.json`, `data/g
 | Project | Covers |
 | --- | --- |
 | `tsconfig.json` | Core `src/**` + tests (strict, NodeNext, Node types). Excludes deploy entrypoints. |
-| `tsconfig.deploy.json` | `module.ts`, `prisma.composer.config.ts`, `src/server.ts`, `src/service.ts`, `src/schedule.ts`. Bundler resolution, **Bun types**. |
+| `tsconfig.deploy.json` | `module.ts`, `prisma.composer.config.ts`, `src/server.ts`, `src/service.ts`. Bundler resolution, **Bun types**. |
 | `web/tsconfig.json` | Next.js / DOM |
 
 `pnpm typecheck` runs all three. Lint is **not** typecheck.
@@ -376,7 +344,7 @@ GitHub Actions job name (required-check **context** when protection exists): **`
 
 Order: frozen install → `pnpm audit --audit-level=high` → Prisma generate → Biome lint → Biome format check → typecheck → Composer smoke check → unit tests → `prisma db push` on CI Postgres → integration tests → API+web build.
 
-Runtime versions are aligned across CI, staging, and production builds: Node 26 (`.nvmrc`), Bun `1.4.5` (`.bun-version`), `pnpm@11.22.0`, and TypeScript `7.0.2`.
+Runtime versions are aligned across CI and production builds: Node 26 (`.nvmrc`), Bun `1.4.5` (`.bun-version`), `pnpm@11.22.0`, and TypeScript `7.0.2`.
 
 Release discipline is operational: branch → PR → CI → merge → pull exact `main` → deploy that SHA → smoke test (`scripts/smoke-test.mjs --refresh-if-stale`). Production deployments require GitHub `production` environment reviewer approval and `confirm == "deploy-production"`. See [AGENTS.md](../AGENTS.md).
 
@@ -428,7 +396,7 @@ Prisma skills for agents are generated from installed `@prisma/composer` **0.40.
 8. API/web shared DTOs live in `packages/contracts`.
 9. External BJ’s fuel JSON is interpreted only in `src/fuel/schema.ts`.
 10. **P2024** is pool pressure (503, no retry). Closed-connection **P1017** is a separate, narrow retry.
-11. Scheduler cadence is **boot-relative 120m**, not wall-clock.
+11. GitHub Actions schedules collection every two hours independently of API restarts.
 12. Production is the exact merged `main` SHA (`/health.revision`, clean deploy).
 13. Do not remove Composer/Effect/Alchemy pins without full deploy validation.
 

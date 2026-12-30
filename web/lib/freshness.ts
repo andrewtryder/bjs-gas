@@ -1,7 +1,7 @@
 /**
  * Public freshness bands for station timestamps and About-page copy.
  *
- * Collector cadence is ~120 minutes (boot-relative).
+ * Collector cadence is ~120 minutes.
  * - fresh:  <= 3 hours
  * - aging:  3 to 6 hours
  * - stale:  > 6 hours

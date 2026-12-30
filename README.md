@@ -21,10 +21,12 @@ API_URL=https://a3i9pecpa5hxogp2hpozah6d.ewr.prisma.build pnpm --filter web dev
 
 That serves the UI against the public API, which is enough to click around. Collecting prices on your own machine needs a Postgres `DATABASE_URL` and `COLLECTOR_SECRET`. `.env.example` also lists `PRISMA_SERVICE_TOKEN`, `PRISMA_WORKSPACE_ID`, `CARTO_API_KEY` (map tiles), and `HONEYBADGER_API_KEY` (error reporting). Keep those out of git.
 
-To deploy the API, scheduler, and web together:
+The [Collect gas prices](.github/workflows/collect.yml) workflow runs on `main` every two hours at 17 minutes past even UTC hours. It needs the repository Actions secret `COLLECTOR_SECRET` matching production. It can also be run manually. The API checks authorization and writes prices to Postgres.
+
+To deploy the API and web together:
 
 ```bash
 pnpm run deploy:compute
 ```
 
-That command expects a clean git tree, so the revision it reports matches the commit. Staging and production are separate manual GitHub Actions workflows. Production requires a reviewer and deploys a specific commit that is already on `main`.
+That command expects a clean git tree, so the revision it reports matches the commit. The manual Deploy Production workflow requires a reviewer and deploys a specific commit that is already on `main`.
