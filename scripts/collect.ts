@@ -1,9 +1,9 @@
-// Run with Node 26 directly. Only the collection POST receives the secret.
+// Run with Node 26 directly. Only the collection POST receives the short-lived identity token.
 const API = "https://a3i9pecpa5hxogp2hpozah6d.ewr.prisma.build";
 const WEB = "https://ejiib93jmwi0jbi4ui8598xn.ewr.prisma.build";
 
-export async function collectPrices(secret: string | undefined, request = fetch) {
-  if (!secret) throw new Error("Set the repository Actions secret COLLECTOR_SECRET");
+export async function collectPrices(token: string | undefined, request = fetch) {
+  if (!token) throw new Error("Missing GitHub Actions identity token");
 
   // Never run alongside the previous deployment's built-in scheduler.
   const health = await request(`${API}/health`, {
@@ -21,7 +21,7 @@ export async function collectPrices(secret: string | undefined, request = fetch)
   const response = await request(`${API}/internal/collect`, {
     method: "POST",
     redirect: "error",
-    headers: { authorization: `Bearer ${secret}`, "x-collection-stream": "1" },
+    headers: { authorization: `Bearer ${token}`, "x-collection-stream": "1" },
     signal: AbortSignal.timeout(13 * 60_000),
   });
   if (!response.ok) throw new Error(`Collection returned HTTP ${response.status}`);
@@ -54,5 +54,16 @@ export async function collectPrices(secret: string | undefined, request = fetch)
 }
 
 if (import.meta.main) {
-  await collectPrices(process.env.COLLECTOR_SECRET);
+  const { ACTIONS_ID_TOKEN_REQUEST_URL: url, ACTIONS_ID_TOKEN_REQUEST_TOKEN: credential } = process.env;
+  if (!url || !credential) throw new Error("GitHub Actions requires id-token: write");
+  const endpoint = new URL(url);
+  endpoint.searchParams.set("audience", API + "/internal/collect");
+  const response = await fetch(endpoint, {
+    headers: { authorization: `Bearer ${credential}` },
+    redirect: "error",
+    signal: AbortSignal.timeout(30_000),
+  });
+  if (!response.ok) throw new Error(`Identity request returned HTTP ${response.status}`);
+  const { value } = await response.json() as { value?: string };
+  await collectPrices(value);
 }

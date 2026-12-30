@@ -1,4 +1,5 @@
 import webService from "../src/service";
+import { stationCacheSeconds } from "./stations/observations";
 import { fetchWithCache } from "./cache";
 import type {
   NearbyStationsResponse,
@@ -60,7 +61,7 @@ export async function parseApiErrorMessage(res: Response, fallbackPrefix: string
 }
 
 export async function getStations(): Promise<StationsResponse> {
-  return fetchWithCache("api:stations", 300, async () => {
+  return fetchWithCache<StationsResponse>("api:stations", stationCacheSeconds, async () => {
     const baseUrl = getApiBaseUrl();
     const url = `${baseUrl}/api/v1/stations`;
     let res = await fetch(url, { cache: "no-store" });

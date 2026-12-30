@@ -1,4 +1,4 @@
-import type { StationDto, StationFuel } from "../types";
+import type { StationDto, StationFuel, StationsResponse } from "../types";
 import type { FreshnessInfo } from "../freshness";
 
 /**
@@ -30,4 +30,17 @@ export function formatMapFreshnessText(freshness: FreshnessInfo | null): string 
     return `${freshness.relativeText} · Stale`;
   }
   return freshness.relativeText;
+}
+
+/** Keep a recently refreshed fleet in memory between two-hour collections.
+ * A delayed request, stale CDN response or single-club update must not extend
+ * the lifetime of the previous fleet. Recheck older data after five minutes.
+ */
+export function stationCacheSeconds({ stations }: StationsResponse, now = Date.now()): number {
+  if (!stations.length) return 300;
+  const times = stations.map((station) => Date.parse(getLatestObservation(station) ?? "") || 0);
+  times.sort((a, b) => b - a);
+  const fleetTime = times[Math.ceil(times.length * 0.8) - 1] ?? 0;
+  const ageSeconds = Math.max(0, Math.floor((now - fleetTime) / 1000));
+  return Math.max(300, 90 * 60 - ageSeconds);
 }

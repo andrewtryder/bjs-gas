@@ -61,11 +61,11 @@ API entry is `src/server.ts` (Bun.serve). Composer ships `dist/` (`server.mjs` +
 
 [Collect gas prices](../.github/workflows/collect.yml) runs on `main` at minute 17 of every even UTC hour. GitHub can delay a run. On public repositories GitHub can disable schedules after 60 days without repository activity. Check the Actions tab if prices stop updating. Use **Run workflow** on `main` for a manual run.
 
-The job uses the repository Actions secret `COLLECTOR_SECRET` matching the API. A secret scoped only to the reviewer-protected deployment environment is unavailable to this unattended job. The runner needs no database credentials. Keep the production origins in `scripts/collect.ts` aligned with the deployment URLs.
+The job requests a short-lived GitHub OIDC token for the production collection URL. The API verifies the signature, issuer, audience, time limits, repository and owner IDs, workflow path, event and main ref. Only the collection POST accepts this identity. Manual API calls and deploy smoke tests still use `COLLECTOR_SECRET`. Keep the production origins in `scripts/collect.ts` and the audience in `src/github-collector.ts` aligned with the deployment URLs.
 
 The job checks `/health` for the GitHub Actions scheduler marker before sending a single authenticated `POST /internal/collect`. It shares a concurrency group with production deploys. The API holds its normal lock and sends JSON whitespace every 15 seconds for callers requesting `x-collection-stream: 1`. Read the entire response and check the JSON for errors even on HTTP 200. A failed or interrupted POST may already have written data. Check status before rerunning.
 
-After collection the workflow verifies the same run in `/api/v1/status` and requests the homepage once to prime the cache. There are no periodic keep-alive requests. The homepage derives freshness from displayed station prices and streams slower analytics separately.
+After collection the workflow verifies the same run in `/api/v1/status` and requests the homepage once to prime the cache. There are no periodic keep-alive requests. The homepage derives freshness from displayed station prices and streams slower analytics separately. The web process reuses the station directory for up to 90 minutes from the observation time shared by at least 80% of stations. Older data gets a five-minute cache, so a late visit cannot start another long cache window. A new instance still needs a first fetch.
 
 For cutover, deploy the merged production revision and check that only the API and web Compute services remain. Retire the old staging environment separately in Prisma. Verify the production URLs, then run **Collect gas prices** once and confirm the status timestamp advances.
 
