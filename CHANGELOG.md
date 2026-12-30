@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.1.8](https://github.com/andrewtryder/bjs-gas/compare/v0.1.7...v0.1.8) (2026-12-30)
+
+
+### Bug Fixes
+
+* authorize scheduled collections with GitHub OIDC and keep recent prices cached ([#107](https://github.com/andrewtryder/bjs-gas/issues/107)) ([3ed9ee3](https://github.com/andrewtryder/bjs-gas/commit/3ed9ee35be25d86d11de1b581a46d6cb90e5c0f2))
+* collect gas prices every two hours via GitHub Actions, retire staging and stream homepage analytics ([#104](https://github.com/andrewtryder/bjs-gas/issues/104)) ([90696c8](https://github.com/andrewtryder/bjs-gas/commit/90696c8cb9ce8a2a860abd88283f9c7ca28dff81))
+
+
+### Miscellaneous Chores
+
+* retire verified bjs-gas staging resources once ([#106](https://github.com/andrewtryder/bjs-gas/issues/106)) ([53f5e1b](https://github.com/andrewtryder/bjs-gas/commit/53f5e1b3f99eb30ae2425258268d80735ef8eb06))
+
 ## [0.1.7](https://github.com/andrewtryder/bjs-gas/compare/v0.1.6...v0.1.7) (2026-12-29)
 
 
